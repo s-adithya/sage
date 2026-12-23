@@ -251,8 +251,6 @@ class DrinfeldModule_finite(DrinfeldModule):
             T^6 + (2*z2 + 1)*T^5 + (z2 + 2)*T^4 + (4*z2 + 4)*T^3 + (4*z2 + 4)*T^2 + 2*T + z2 + 1
 
         ::
-        
-
 
         TESTS:
 
@@ -284,6 +282,30 @@ class DrinfeldModule_finite(DrinfeldModule):
             ....: for f in A.polynomials(max_degree=4) for x, d in orders)
             True
 
+        Check that an element outside the base field is rejected::
+
+            sage: L.<w> = Fq.extension(3)
+            sage: phi.annihilator(w)
+            Traceback (most recent call last):
+            ...
+            ValueError: input must be in the base field of the Drinfeld module
+
+        Check the case where the base field coincides with the field
+        of constants. Here, `\phi_T = 1 + \tau` acts as multiplication
+        by `2`. Consequently, every nonzero rational point has order
+        `T - 2`::
+
+            sage: Fq = GF(5)
+            sage: A.<T> = Fq[]
+            sage: phi = DrinfeldModule(A, [Fq(1), 1])
+            sage: phi.annihilator(Fq(1))
+            T + 3
+            sage: all(phi.annihilator(x) == T - 2 for x in Fq if x)
+            True
+
+
+        """
+        
         # Check and sanitize the input:
         K = self.base_over_constants_field()
         try:
