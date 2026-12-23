@@ -191,21 +191,6 @@ class DrinfeldModule_finite(DrinfeldModule):
 
         EXAMPLES::
 
-            - Start with the two examples from `frobenius_charpoly`: for
-              one you pick an element `x`, and for the other you have a
-              randomized test done by `x` being a random element in `K`.
-            - Showcase Lagrange's theorem (possibly right after the
-              first example): the annihilator of an element always
-              divides the "number of rational points of the Drinfeld module",
-              that is the Euler-Poincaré characteristic of the module of
-              rational points, which is equal to
-              `phi.frobenius_charpoly()(1)` (or the monic version of
-              that).
-            - Have indeed an example with `x` being zero.
-            - Add any other interesting mathematical phenomenon
-
-        ::
-
             sage: Fq = GF(2)
             sage: A.<T> = Fq[]
             sage: K.<z> = Fq.extension(2)
@@ -217,18 +202,88 @@ class DrinfeldModule_finite(DrinfeldModule):
             sage: phi.annihilator(0)
             1
 
+        By Lagrange's theorem, the monic generator of the annihilator
+        of any rational point divides the Euler--Poincaré characteristic
+        of the module of rational points of `\phi`, which is the monic
+        associate of `\chi_\phi(1)`, where `\chi_\phi` is the
+        characteristic polynomial of the Frobenius endomorphism of
+        `\phi`::
+
+            sage: d = phi.annihilator(z)
+            sage: chi = phi.frobenius_charpoly()
+            sage: N = chi(1)
+            sage: N = N.monic()
+            sage: d.divides(N)
+            True
+
+        In fact, in this example, equality holds. In particular, the
+        module of rational points of `\phi` is cyclic and is generated
+        by `x`::
+
+            sage: d == N
+            True
+
+        Check Lagrange's theorem for a random rational point of another
+        Drinfeld module::
+
+            sage: Fq = GF(343)
+            sage: A.<T> = Fq[]
+            sage: K.<z6> = Fq.extension(2)
+            sage: phi = DrinfeldModule(A, [1, 0, z6])
+            sage: x = K.random_element()
+            sage: d = phi.annihilator(x)
+            sage: d.is_monic()
+            True
+            sage: phi(d)(x)
+            0
+            sage: d.divides(phi.frobenius_charpoly()(1))
+            True
+        
+        Here, the element `x` chosen from the base field is `z12`, while its annihilator belongs to the function ring
+        `\GF{q}[T]`::
+
+            sage: Fq = GF(25)
+            sage: A.<T> = Fq[]
+            sage: K.<z12> = Fq.extension(6)
+            sage: p_root = 2*z12^11 + 2*z12^10 + z12^9 + 3*z12^8 + z12^7 + 2*z12^5 + 2*z12^4 + 3*z12^3 + z12^2 + 2*z12
+            sage: phi = DrinfeldModule(A, [p_root, z12^3, z12^5])
+            sage: phi.annihilator(z12)
+            T^6 + (2*z2 + 1)*T^5 + (z2 + 2)*T^4 + (4*z2 + 4)*T^3 + (4*z2 + 4)*T^2 + 2*T + z2 + 1
+
+        ::
+        
+
+
         TESTS:
 
-            - Show what happens if the input is NOT in the chosen base
-              field.
-            - Maybe a test to show minimality of the annihilator?
-            - Verify that all the annihilators of x are multiples of the
-              one we get as GCD.
-            - Test the case of a characteristic morphism equal to zero,
-              e.g. phi_T = tau.
-            - Test the case Fq = K.
-            - Test cases for the `try ... except`.
-        """
+        Check that the returned polynomial is monic, annihilates the
+        input and has minimal degree among the nonzero polynomials
+        annihilating the input::
+
+            sage: Fq = GF(2)
+            sage: A.<T> = Fq[]
+            sage: K.<z> = Fq.extension(2)
+            sage: phi = DrinfeldModule(A, [z, 0, 1])
+            sage: d = phi.annihilator(z)
+            sage: d
+            T^2 + T + 1
+            sage: d.is_monic()
+            True
+            sage: phi(d)(z)
+            0
+            sage: candidates = A.polynomials(max_degree=d.degree() - 1)
+            sage: all(phi(a)(z) != 0 for a in candidates if a)
+            True
+
+        For every rational point `x` and every polynomial `f` of degree
+        at most four, verify that `\phi_f(x) = 0` if and only if the
+        monic generator of the annihilator of `x` divides `f`::
+        
+            sage: orders = [(x, phi.annihilator(x)) for x in K]
+            sage: all((phi(f)(x) == 0) == d.divides(f)
+            ....: for f in A.polynomials(max_degree=4) for x, d in orders)
+            True
+
         # Check and sanitize the input:
         K = self.base_over_constants_field()
         try:
@@ -252,10 +307,13 @@ class DrinfeldModule_finite(DrinfeldModule):
         # Get their coordinates, put them in a matrix.
         # The kernel of the matrix is a space of annihilators of x
         # (represented as vectors).
-        mat = Matrix([K(xi).vector() for xi in iterates])
+        if n == 1:
+            mat = Matrix(A.base_ring(), [[self.base_ring()(xi)] for xi in iterates])
+        else:
+            mat = Matrix([K(xi).vector() for xi in iterates])
         annihilators = [A(list(vec)) for vec in mat.left_kernel().basis()]
         # And return their gcd, which is the order of x:
-        monic_gen = GCD(annihilators)
+        monic_gen = GCD(annihilators).monic()
         return A.ideal(monic_gen) if ideal else monic_gen
     
     def _frobenius_matrix_crystalline(self):
